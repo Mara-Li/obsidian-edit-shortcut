@@ -18,8 +18,6 @@
 			"title": "Include reading mode"
 		},
 		"orderToggle": {
-			"moveDown": "Move down",
-			"moveUp": "Move up",
 			"title": "Order of toggles"
 		},
 		"removeButton": "Remove the default switch between reading & editing.",

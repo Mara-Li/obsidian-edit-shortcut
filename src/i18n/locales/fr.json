@@ -18,8 +18,6 @@
 			"title": "Inclure le mode lecture"
 		},
 		"orderToggle": {
-			"moveDown": "Déplacer en bas",
-			"moveUp": "Déplacer en haut",
 			"title": "Ordre des boutons"
 		},
 		"removeButton": "Supprimer le bouton par défaut entre le mode de lecture et d'édition.",
