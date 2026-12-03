@@ -48,10 +48,7 @@ export class ShorcutEditTab extends PluginSettingTab {
 						toggle.setValue(settings.includeReadingMode).onChange(async (value) => {
 							settings.includeReadingMode = value;
 							settings.allButtonMode = false;
-							if (!value) {
-								settings.removeReadingButton = false;
-								this.plugin.showDefaultButton();
-							}
+							if (!value) settings.removeReadingButton = false;
 							await this.plugin.saveSettings();
 							this.refreshLayout();
 							this.update();
@@ -69,8 +66,7 @@ export class ShorcutEditTab extends PluginSettingTab {
 							.onChange(async (value) => {
 								settings.removeReadingButton = value;
 								await this.plugin.saveSettings();
-								if (value) this.plugin.hideDefaultButton();
-								else this.plugin.showDefaultButton();
+								this.plugin.updateDefaultButton();
 							})
 					);
 				},

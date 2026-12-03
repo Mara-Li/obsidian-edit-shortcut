@@ -20,13 +20,13 @@ The active mode will be highlighted, and the highlight will move when switching 
 ![Obsidian file header in Reading mode, displaying the three icons where the active mode is highlighted with the `is-active` class.](./docs/3mode_reading.png)
 
 > [!note]
-> The Reading button is the default button. Its icon will change when switching to one of the edit modes.
+> The native Reading/Editing button is hidden and replaced by a dedicated Reading button, so its icon never changes. Clicking the button of the active mode does nothing.
 
 
 ## Styling
 The plugin uses the following CSS classes:
 - `.edit-mode-button`: Button added in the file header
-- `.edit-mode-hide`: Class used to hide the Reading button
+- `.edit-mode-hide`: Class used to hide the native Reading/Editing button
 - `.edit-mode-default-button`: Reading button in the three-mode behavior
 
 Buttons in the three-mode layout will get the `is-active` class when necessary.

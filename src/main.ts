@@ -125,39 +125,51 @@ export default class ShortcutEditMode extends Plugin {
 		editor.focus();
 	}
 
+	private switchTo(mode: Modes) {
+		if (mode === "preview") this.toReadingMode();
+		else if (mode === "live") this.toLive();
+		else this.toSourceMode();
+	}
+
 	private toggleMode(lpState: FileView) {
-		const mode = this.getMode(lpState);
-		if (this.settings.includeReadingMode) {
-			const next = this.getNext(mode);
-			if (next === "preview") this.toReadingMode();
-			if (next === "live") this.toLive();
-			else if (next === "source") this.toSourceMode();
-		} else this.app.commands.executeCommandById(`editor:toggle-source`);
+		if (this.settings.includeReadingMode)
+			this.switchTo(this.getNext(this.getMode(lpState)));
+		else this.app.commands.executeCommandById(`editor:toggle-source`);
+	}
+
+	private isAllButtonMode() {
+		return this.settings.allButtonMode && !this.settings.includeReadingMode;
 	}
 
 	private enableMode() {
-		const lpState = this.app.workspace.getActiveFileView();
-		if (lpState) {
-			if (this.settings.includeReadingMode) {
-				this.addButton(this.getMode(lpState), lpState);
-			} else if (lpState.getState().mode === "source") {
-				if (this.settings.allButtonMode) {
-					this.addButton("live", lpState);
-					this.addButton("source", lpState);
-				} else {
-					const mode = lpState.getState().source === true ? "source" : "live";
-					this.addButton(mode, lpState);
-				}
-			} else if (this.settings.allButtonMode) {
-				this.addButton("live", lpState, true);
-				this.addButton("source", lpState, true);
-			}
-		}
+		this.updateDefaultButton();
+		const lpState = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (!lpState) return;
+		if (this.isAllButtonMode()) this.addAllButtons(lpState);
+		else if (this.settings.includeReadingMode)
+			this.addButton(this.getMode(lpState), lpState);
+		else if (lpState.getState().mode === "source")
+			this.addButton(this.getMode(lpState), lpState);
 	}
 
-	private swapSourceMode(button: Modes) {
-		if (button === "source") this.toSourceMode();
-		if (button === "live") this.toLive();
+	/** One fixed button per mode; the native reading button is hidden. */
+	private addAllButtons(view: FileView) {
+		const current = this.getMode(view);
+		const actions = (["live", "source", "preview"] as Modes[]).map((mode) => {
+			const action = view.addAction(
+				this.button[mode].icon,
+				this.button[mode].tooltip,
+				() => {
+					if (this.getMode(view) !== mode) this.switchTo(mode);
+				}
+			);
+			action.addClass("edit-mode-button");
+			if (mode === "preview") action.addClass("edit-mode-default-button");
+			action.toggleClass("is-active", mode === current);
+			return action;
+		});
+		this.getDefaultButton(view, true)?.before(actions[0]);
+		for (let i = 1; i < actions.length; i++) actions[i - 1].after(actions[i]);
 	}
 
 	async onload() {
@@ -220,10 +232,6 @@ export default class ShortcutEditMode extends Plugin {
 			}
 		}
 
-		if (this.settings.removeReadingButton && this.settings.includeReadingMode) {
-			this.hideDefaultButton();
-		}
-
 		this.enableMode();
 
 		this.registerEvent(
@@ -234,7 +242,6 @@ export default class ShortcutEditMode extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on("layout-change", () => {
 				this.removeAction();
-				this.hideDefaultButton();
 				this.enableMode();
 			})
 		);
@@ -255,15 +262,26 @@ export default class ShortcutEditMode extends Plugin {
 		});
 	}
 
-	hideDefaultButton() {
-		if (this.settings.removeReadingButton && this.settings.includeReadingMode) {
-			const button = this.getDefaultButton();
-			if (button) button.classList.add("edit-mode-hide");
-		}
+	private getOriginalButtons() {
+		return Array.from(document.querySelectorAll(this.defaultButtonQuery())).filter(
+			(button) => !button.hasClass("edit-mode-button")
+		);
+	}
+
+	updateDefaultButton() {
+		const hide = this.settings.includeReadingMode
+			? !!this.settings.removeReadingButton
+			: this.settings.allButtonMode;
+		for (const button of this.getOriginalButtons())
+			button.toggleClass("edit-mode-hide", hide);
+	}
+
+	private defaultButtonQuery() {
+		return `.clickable-icon.view-action[aria-label*="${i18next.t("interface.menu.read-view")}"], .clickable-icon.view-action[aria-label*="${i18next.t("interface.menu.edit-view")}"]`;
 	}
 
 	getDefaultButton(lpState?: FileView, original: boolean = false) {
-		const query = `.clickable-icon.view-action[aria-label*="${i18next.t("interface.menu.read-view")}"], .clickable-icon.view-action[aria-label*="${i18next.t("interface.menu.edit-view")}"]`;
+		const query = this.defaultButtonQuery();
 		let elem;
 		if (lpState) elem = lpState.leaf.containerEl.querySelectorAll(query);
 		else elem = document.querySelectorAll(query);
@@ -273,8 +291,7 @@ export default class ShortcutEditMode extends Plugin {
 	}
 
 	showDefaultButton() {
-		const button = this.getDefaultButton();
-		if (button) button.classList.remove("edit-mode-hide");
+		for (const button of this.getOriginalButtons()) button.removeClass("edit-mode-hide");
 	}
 
 	getViewAction(view: View) {
@@ -286,15 +303,11 @@ export default class ShortcutEditMode extends Plugin {
 		const view = leaf?.view;
 		if (view) {
 			const viewState = view.getState() as Record<string, unknown>;
-			if (this.settings.includeReadingMode && viewState.file) {
-				//@ts-ignore
-				const viewAction = this.getViewAction(view);
-				if (!viewAction) this.enableMode();
-			} else if (viewState.mode === "source") {
-				//@ts-ignore
-				const viewAction = this.getViewAction(view);
-				if (!viewAction) this.enableMode();
-			}
+			const needsButton =
+				((this.settings.includeReadingMode || this.settings.allButtonMode) &&
+					viewState.file) ||
+				viewState.mode === "source";
+			if (needsButton && !this.getViewAction(view)) this.enableMode();
 		}
 	}
 
@@ -310,30 +323,15 @@ export default class ShortcutEditMode extends Plugin {
 		});
 	}
 
-	addButton(mode: Modes, lpState: FileView, forceDisabled?: boolean) {
-		if (!this.button) new Error("Button is not defined");
+	addButton(mode: Modes, lpState: FileView) {
 		const button = this.displayNextStateButton(mode);
-		const action = lpState.addAction(button.icon, button.tooltip, () => {
-			if (!this.settings.allButtonMode) this.toggleMode(lpState);
-			else this.swapSourceMode(mode);
-		});
+		const action = lpState.addAction(button.icon, button.tooltip, () =>
+			this.toggleMode(lpState)
+		);
 		action.addClass("edit-mode-button");
 		//move action right after the other button
 		const defaultButton = this.getDefaultButton(lpState);
 		if (defaultButton) action.after(defaultButton);
-		//add a disabled class for button of the mode
-		if (this.settings.allButtonMode && !this.settings.includeReadingMode) {
-			const activeMode = this.getMode(lpState);
-			if (mode === activeMode) action.addClass("is-active");
-			else action.removeClass("is-active");
-		}
-		if (forceDisabled) action.removeClass("is-active");
-		const originalButton = this.getDefaultButton(lpState, true);
-		if (originalButton) {
-			originalButton.addClass("edit-mode-default-button");
-			if (this.getMode(lpState) === "preview") originalButton.addClass("is-active");
-			else originalButton.removeClass("is-active");
-		}
 	}
 
 	async loadSettings() {
