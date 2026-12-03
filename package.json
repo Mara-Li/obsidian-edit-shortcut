@@ -17,7 +17,7 @@
     "lint": "biome check --unsafe --write ./src"
   },
   "engines": {
-    "node": "^24.14.0"
+    "node": ">=26"
   },
   "keywords": [],
   "author": "Mara-Li",
