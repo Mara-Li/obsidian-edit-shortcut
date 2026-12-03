@@ -8,6 +8,7 @@
 		"desc": "{{- showViewHeader}} est désactivé.",
 		"validation": "Êtes-vous sûr(e) de vouloir activer ce module ?"
 	},
+	"openToTheRight": "{{key}}+Clic pour ouvrir à droite",
 	"settings": {
 		"allButtonMode": {
 			"desc": "Affiche tous les boutons (source, lecture, aperçu direct) quelque soit le mode actif.",

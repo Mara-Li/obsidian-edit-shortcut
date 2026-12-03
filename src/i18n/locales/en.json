@@ -8,6 +8,7 @@
 		"desc": "{{- showViewHeader}} is disabled.",
 		"validation": "Are you sure you want to enable this plugin?"
 	},
+	"openToTheRight": "{{key}}+Click to open to the right",
 	"settings": {
 		"allButtonMode": {
 			"desc": "Display all buttons (source, reading, live) regardless the active mode.",

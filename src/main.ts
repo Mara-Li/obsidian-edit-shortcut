@@ -1,7 +1,9 @@
 import {
 	type FileView,
+	Keymap,
 	MarkdownView,
 	Notice,
+	Platform,
 	Plugin,
 	sanitizeHTMLToDom,
 	type View,
@@ -46,18 +48,37 @@ export default class ShortcutEditMode extends Plugin {
 		return order[next];
 	}
 
+	private getNextMode(mode: Modes): Modes {
+		if (this.settings.includeReadingMode) return this.getNext(mode);
+		return mode === "live" ? "source" : "live";
+	}
+
+	private modClickTooltip() {
+		return ln.t("openToTheRight", { key: Platform.isMacOS ? "Cmd" : "Ctrl" });
+	}
+
+	/** Same as Obsidian's native mod+click: open to the right, linked to the current leaf. */
+	private openLinked(view: MarkdownView, mode: Modes) {
+		const leaf = this.app.workspace.getLeaf("split", "vertical");
+		leaf.setViewState({
+			type: "markdown",
+			state: {
+				...view.getState(),
+				mode: mode === "preview" ? "preview" : "source",
+				source: mode === "source",
+			},
+			active: true,
+			group: view.leaf,
+		});
+	}
+
 	displayNextStateButton(mode: Modes): Button {
 		if (!this.button) throw new Error("Button not initialized");
 
 		// Create result button (more efficient than deep cloning)
 		const result: Button = { icon: "", tooltip: "" };
 
-		// Determine next mode
-		const nextMode: Modes = this.settings.includeReadingMode
-			? this.getNext(mode)
-			: mode === "live"
-				? "source"
-				: "live";
+		const nextMode = this.getNextMode(mode);
 
 		if (!this.settings.reverseButtonGraphics) {
 			// Show current mode button
@@ -92,6 +113,7 @@ export default class ShortcutEditMode extends Plugin {
 			result.tooltip = `${actionText} (${this.button[buttonMode].tooltip})`;
 		}
 
+		result.tooltip += `\n${this.modClickTooltip()}`;
 		return result;
 	}
 
@@ -153,16 +175,14 @@ export default class ShortcutEditMode extends Plugin {
 	}
 
 	/** One fixed button per mode; the native reading button is hidden. */
-	private addAllButtons(view: FileView) {
+	private addAllButtons(view: MarkdownView) {
 		const current = this.getMode(view);
 		const actions = (["live", "source", "preview"] as Modes[]).map((mode) => {
-			const action = view.addAction(
-				this.button[mode].icon,
-				this.button[mode].tooltip,
-				() => {
-					if (this.getMode(view) !== mode) this.switchTo(mode);
-				}
-			);
+			const tooltip = `${this.button[mode].tooltip}\n${this.modClickTooltip()}`;
+			const action = view.addAction(this.button[mode].icon, tooltip, (evt) => {
+				if (Keymap.isModEvent(evt)) this.openLinked(view, mode);
+				else if (this.getMode(view) !== mode) this.switchTo(mode);
+			});
 			action.addClass("edit-mode-button");
 			if (mode === "preview") action.addClass("edit-mode-default-button");
 			action.toggleClass("is-active", mode === current);
@@ -323,11 +343,12 @@ export default class ShortcutEditMode extends Plugin {
 		});
 	}
 
-	addButton(mode: Modes, lpState: FileView) {
+	addButton(mode: Modes, lpState: MarkdownView) {
 		const button = this.displayNextStateButton(mode);
-		const action = lpState.addAction(button.icon, button.tooltip, () =>
-			this.toggleMode(lpState)
-		);
+		const action = lpState.addAction(button.icon, button.tooltip, (evt) => {
+			if (Keymap.isModEvent(evt)) this.openLinked(lpState, this.getNextMode(mode));
+			else this.toggleMode(lpState);
+		});
 		action.addClass("edit-mode-button");
 		//move action right after the other button
 		const defaultButton = this.getDefaultButton(lpState);
