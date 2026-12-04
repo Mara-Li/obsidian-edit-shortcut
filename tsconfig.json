@@ -10,7 +10,7 @@
 		"target": "ESNext",
 		"allowJs": true,
 		"noImplicitAny": true,
-		"moduleResolution": "node",
+		"moduleResolution": "bundler",
 		"importHelpers": true,
 		"isolatedModules": true,
 		"resolveJsonModule": true,
