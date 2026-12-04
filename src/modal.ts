@@ -18,7 +18,7 @@ export class IgnoreModals extends Modal {
 		new Setting(this.contentEl)
 			.addButton((btn) =>
 				btn
-					.setWarning()
+					.setDestructive()
 					.setButtonText(ln.t("common.yes"))
 					.onClick(() => {
 						onSubmit(true);

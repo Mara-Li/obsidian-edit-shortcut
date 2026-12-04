@@ -89,12 +89,11 @@ export class ShorcutEditTab extends PluginSettingTab {
 				type: "list",
 				heading: ln.t("settings.orderToggle.title"),
 				visible: () => settings.includeReadingMode,
-				onReorder: async (oldIndex, newIndex) => {
+				onReorder: (oldIndex, newIndex) => {
 					const [moved] = orders.splice(oldIndex, 1);
 					orders.splice(newIndex, 0, moved);
 					settings.order = orders;
-					await this.plugin.saveSettings();
-					this.refreshLayout();
+					void this.plugin.saveSettings().then(() => this.refreshLayout());
 				},
 				items: orders.map((mode) => ({
 					id: mode,

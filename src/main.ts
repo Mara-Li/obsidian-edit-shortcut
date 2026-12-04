@@ -60,7 +60,7 @@ export default class ShortcutEditMode extends Plugin {
 	/** Same as Obsidian's native mod+click: open to the right, linked to the current leaf. */
 	private openLinked(view: MarkdownView, mode: Modes) {
 		const leaf = this.app.workspace.getLeaf("split", "vertical");
-		leaf.setViewState({
+		void leaf.setViewState({
 			type: "markdown",
 			state: {
 				...view.getState(),
@@ -122,7 +122,7 @@ export default class ShortcutEditMode extends Plugin {
 		if (!activeLeaf || !view || !view.state) return;
 		view.state.mode = "source";
 		view.state.source = true;
-		activeLeaf.setViewState(view);
+		void activeLeaf.setViewState(view);
 		const editor = this.app.workspace.activeEditor?.editor;
 		if (!editor) return;
 		editor.focus();
@@ -132,7 +132,7 @@ export default class ShortcutEditMode extends Plugin {
 		const { activeLeaf, view } = this.getActiveLeafAndView() ?? {};
 		if (!activeLeaf || !view || !view.state) return;
 		view.state.mode = "preview";
-		activeLeaf.setViewState(view);
+		void activeLeaf.setViewState(view);
 	}
 
 	private toLive() {
@@ -140,7 +140,7 @@ export default class ShortcutEditMode extends Plugin {
 		if (!activeLeaf || !view || !view.state) return;
 		view.state.mode = "source";
 		view.state.source = false;
-		activeLeaf.setViewState(view);
+		void activeLeaf.setViewState(view);
 		//set focus in the page
 		const editor = this.app.workspace.activeEditor?.editor;
 		if (!editor) return;
@@ -193,8 +193,6 @@ export default class ShortcutEditMode extends Plugin {
 	}
 
 	async onload() {
-		console.log(`[${this.manifest.name}] Loaded`);
-
 		await this.loadSettings();
 		this.addSettingTab(new ShorcutEditTab(this.app, this));
 		const translation = {
@@ -243,11 +241,10 @@ export default class ShortcutEditMode extends Plugin {
 					errorMessage(config.livePreview === false ? "livePreview" : "showViewHeader"),
 					0
 				);
-				new IgnoreModals(this.app, async (result) => {
-					if (result) {
-						this.settings.ignoreWarning = true;
-						await this.saveSettings();
-					}
+				new IgnoreModals(this.app, (result) => {
+					if (!result) return;
+					this.settings.ignoreWarning = true;
+					void this.saveSettings();
 				}).open();
 			}
 		}
@@ -283,7 +280,7 @@ export default class ShortcutEditMode extends Plugin {
 	}
 
 	private getOriginalButtons() {
-		return Array.from(document.querySelectorAll(this.defaultButtonQuery())).filter(
+		return Array.from(activeDocument.querySelectorAll(this.defaultButtonQuery())).filter(
 			(button) => !button.hasClass("edit-mode-button")
 		);
 	}
@@ -304,7 +301,7 @@ export default class ShortcutEditMode extends Plugin {
 		const query = this.defaultButtonQuery();
 		let elem;
 		if (lpState) elem = lpState.leaf.containerEl.querySelectorAll(query);
-		else elem = document.querySelectorAll(query);
+		else elem = activeDocument.querySelectorAll(query);
 		if (original)
 			return Array.from(elem).filter((button) => !button.hasClass("edit-mode-button"))[0];
 		else return Array.from(elem)[0];
@@ -315,14 +312,13 @@ export default class ShortcutEditMode extends Plugin {
 	}
 
 	getViewAction(view: View) {
-		//@ts-ignore
-		return view.actionsEl?.querySelector(".edit-mode-button");
+		return view.containerEl.querySelector(".view-actions .edit-mode-button");
 	}
 
 	setOnlyIfNotExists(leaf?: WorkspaceLeaf | null) {
 		const view = leaf?.view;
 		if (view) {
-			const viewState = view.getState() as Record<string, unknown>;
+			const viewState = view.getState();
 			const needsButton =
 				((this.settings.includeReadingMode || this.settings.allButtonMode) &&
 					viewState.file) ||
@@ -333,7 +329,6 @@ export default class ShortcutEditMode extends Plugin {
 
 	onunload() {
 		this.removeAction();
-		console.log(`[${this.manifest.name}] Unloaded`);
 		this.showDefaultButton();
 	}
 
